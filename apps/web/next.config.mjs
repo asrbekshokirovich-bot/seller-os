@@ -45,6 +45,17 @@ const config = {
    * tashlandi (ega qarori, 2026-11-18). `beforeFiles` — `public` fayllardan
    * oldin ishlaydi.
    */
+  /*
+   * `/yonaltirish` — eski suhbat manzili. 2026-11-18 da eski suhbat olib tashlangach bu manzil
+   * 404 berardi (2026-12-06 sinovi); eski havolalar endi ilovadagi Yoʻnaltirish/FAQ oynasiga
+   * boradi. Vaqtinchalik (307): manzil kelajakda yana ishlatilishi mumkin.
+   */
+  async redirects() {
+    return [
+      { source: '/yonaltirish', destination: '/usta#/faq', permanent: false },
+    ];
+  },
+
   async rewrites() {
     return {
       beforeFiles: [

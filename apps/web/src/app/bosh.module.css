@@ -1175,3 +1175,8 @@
   .hero { border-radius: 28px 28px 0 0; }
   .tarif { padding: 28px 22px; }
 }
+
+/* Bosh sahifadagi 2 savol natijasi (2026-12-06): yoʻnalishlar formaning oʻzida chiqadi. */
+.savolNatija { display: flex; flex-direction: column; gap: 12px; }
+.savolNatija:empty { display: none; }
+.savolNatija .namunaBosh { color: #cdb8d8; }

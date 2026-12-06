@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { boshNamunaOqi, boshNamunasi, NAMUNA_BYUDJET, NAMUNA_SONI } from '../src/bosh-namuna';
+import { boshNamunaOqi, boshNamunasi, namunaSoroviniOqi, NAMUNA_BYUDJET, NAMUNA_SONI } from '../src/bosh-namuna';
 import { yonalishlar, type NomzodJavobi, type TovarNomzodi, type TurkumNomzodi } from '../src/qadamlar';
 
 const nomzod = (categoryId: number, name: string, talabOlchovi: number, top3Ulush = 35): TurkumNomzodi => ({
@@ -88,6 +88,28 @@ describe('boshNamunasi — GET /bosh-namuna', () => {
       .toEqual({ status: 503, tana: { olchov_yoq: true, sabab: 'baza javob bermadi' } });
     expect(await boshNamunasi(soxta({ ...KESH, royxat: [] }).rpc, 10))
       .toEqual({ status: 503, tana: { olchov_yoq: true, sabab: 'nomzodlar hali hisoblanmadi' } });
+  });
+});
+
+describe('bosh sahifadagi 2 savol — ?byudjet=&soha= (2026-12-06)', () => {
+  it('javob chatdagi 2-qadam bilan bir xil: shu byudjet va sohalar (qiziqish)', async () => {
+    const s = soxta(KESH);
+    const n = await boshNamunasi(s.rpc, 10, { byudjet: 10_000_000, sohalar: ['elektronika'] });
+    expect(n.status).toBe(200);
+    const namuna = (n.tana as { namuna: { byudjet: number; royxat: Array<{ categoryId: number }> } }).namuna;
+    expect(namuna.byudjet).toBe(10_000_000);
+    const chatda = yonalishlar(KESH.royxat, 10_000_000, ['elektronika'], 10, ['elektronika']).royxat.slice(0, NAMUNA_SONI);
+    expect(namuna.royxat.map((y) => y.categoryId)).toEqual(chatda.map((y) => y.categoryId));
+  });
+
+  it('soʻrovni oʻqish: begona soha va chegaradan tashqari byudjet tashlanadi; hech narsa yoʻq — null', () => {
+    expect(namunaSoroviniOqi(new URLSearchParams(''))).toBeNull();
+    expect(namunaSoroviniOqi(new URLSearchParams('byudjet=10000000&soha=elektronika,kiyim,yomon,elektronika')))
+      .toEqual({ byudjet: 10_000_000, sohalar: ['elektronika', 'kiyim'] });
+    expect(namunaSoroviniOqi(new URLSearchParams('byudjet=5')))
+      .toEqual({ byudjet: NAMUNA_BYUDJET, sohalar: [] });
+    expect(namunaSoroviniOqi(new URLSearchParams('soha=bilmayman')))
+      .toEqual({ byudjet: NAMUNA_BYUDJET, sohalar: [] });
   });
 });
 

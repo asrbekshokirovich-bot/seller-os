@@ -52,6 +52,7 @@ import {
   hisobniYoz,
   voronkaniOl,
   boshNamunasi,
+  namunaSoroviniOqi,
   kartochkaMosBer,
   kartochkaYozBer,
   xitoyNomlariBer,
@@ -818,7 +819,8 @@ async function ishla(req: Request, yol: string): Promise<Response> {
   // Bosh sahifa namunasi (nazoratchi, 2026-10-28): bugungi bazadan 3 ta yoʻnalish — 30 mln soʻm
   // bilan, chatdagi kod bilan bir xil; tavsiya jurnaliga yozilmaydi (`shared/bosh-namuna.ts`).
   if (yol === '/bosh-namuna') {
-    const n = await boshNamunasi(rpc, hozirgiOy());
+    // `?byudjet=&soha=` — bosh sahifadagi 2 savol javobi (2026-12-06); berilmasa odatiy namuna.
+    const n = await boshNamunasi(rpc, hozirgiOy(), namunaSoroviniOqi(new URL(req.url).searchParams));
     return javob(n.tana, n.status);
   }
 

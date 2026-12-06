@@ -16,6 +16,7 @@
  */
 
 import { KESH_ESKI_SOAT, turkumRasmlari, yonalishlar, type NomzodJavobi, type TovarNomzodi } from './qadamlar.ts';
+import { SAVDO_SOHALARI } from './soha.ts';
 
 type Rpc = <T>(nom: string, arg: unknown) => Promise<T | null>;
 
@@ -44,21 +45,50 @@ export interface BoshNamuna {
   royxat: NamunaYonalish[];
 }
 
+/**
+ * Bosh sahifadagi 2 savol javobi (2026-12-06, ega: «Phase 1»): «Yoʻnalishlarni koʻrish» bosilganda
+ * yoʻnalishlar SHU SAHIFADA, roʻyxatdan oʻtmasdan chiqadi (sahifa shuni vaʼda qiladi). Ilgari tugma
+ * eski chatga oʻtardi — u 2026-11-18 da yangi ilova bilan almashgan va javoblar yoʻqolardi.
+ * Hisob chatdagidek: `byudjet` — soʻm, `sohalar` — `SAVDO_SOHALARI` id lari (qiziqish).
+ */
+export interface NamunaSorovi {
+  byudjet: number;
+  sohalar: string[];
+}
+
+/** Byudjet chegarasi — chatdagi «oʻzi yozish» bilan bir xil maʼnoda: 1 mln — 10 mlrd soʻm. */
+const BYUDJET_MIN = 1_000_000;
+const BYUDJET_MAX = 10_000_000_000;
+const SOHA_IDLARI: ReadonlySet<string> = new Set(SAVDO_SOHALARI.map((s) => s.id));
+
+/** `?byudjet=…&soha=a,b` → soʻrov. Hech narsa berilmagan — `null` (odatiy namuna). Buzuq qiymat tashlanadi. */
+export function namunaSoroviniOqi(p: URLSearchParams): NamunaSorovi | null {
+  const xomB = p.get('byudjet');
+  const xomS = p.get('soha');
+  if (xomB === null && xomS === null) return null;
+  const b = Number(xomB);
+  const byudjet = Number.isInteger(b) && b >= BYUDJET_MIN && b <= BYUDJET_MAX ? b : NAMUNA_BYUDJET;
+  const sohalar = [...new Set((xomS ?? '').split(',').map((x) => x.trim()).filter((x) => SOHA_IDLARI.has(x)))];
+  return { byudjet, sohalar };
+}
+
 /** `GET /bosh-namuna` (Edge va Fastify bir xil). `oy` — Toshkent oyi (mavsum balli uchun). */
 export async function boshNamunasi(
-  rpc: Rpc, oy: number,
+  rpc: Rpc, oy: number, sorov: NamunaSorovi | null = null,
 ): Promise<{ status: number; tana: Record<string, unknown> }> {
   const kesh = await rpc<NomzodJavobi>('so_yonalish_nomzodlari', {});
   if (kesh === null) return { status: 503, tana: { olchov_yoq: true, sabab: 'baza javob bermadi' } };
   // Boʻsh roʻyxat «yoʻnalish yoʻq» emas — «hali hisoblanmadi» (QOIDALAR §4).
   if (!kesh.royxat?.length) return { status: 503, tana: { olchov_yoq: true, sabab: 'nomzodlar hali hisoblanmadi' } };
 
-  const top = yonalishlar(kesh.royxat, NAMUNA_BYUDJET, null, oy, null).royxat.slice(0, NAMUNA_SONI);
+  const byudjet = sorov?.byudjet ?? NAMUNA_BYUDJET;
+  const sohalar = sorov?.sohalar.length ? sorov.sohalar : null;
+  const top = yonalishlar(kesh.royxat, byudjet, sohalar, oy, sohalar).royxat.slice(0, NAMUNA_SONI);
   // Rasmlar — chatdagi kartadagidek (`/turkum-rasmlari`): turkumda eng koʻp sotilayotganlari.
   const tovarlar = await Promise.all(top.map((y) =>
     rpc<{ royxat?: TovarNomzodi[] }>('so_tovar_royxati', { p_category_external_id: y.categoryId, p_limit: 20 })));
   const namuna: BoshNamuna = {
-    byudjet: NAMUNA_BYUDJET,
+    byudjet,
     hisoblandi: kesh.hisoblandi,
     kesh_eskirgan: kesh.yoshi_soat !== null && kesh.yoshi_soat > KESH_ESKI_SOAT,
     royxat: top.map((y, i) => ({

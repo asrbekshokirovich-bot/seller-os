@@ -30,6 +30,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
   BILMAYMAN, BYUDJET_TUGMALARI, OBUNA_NARXI, REJA_QADAMI, SAVDO_SOHALARI, SUHBAT_QADAMLARI,
+  byudjetniOqi, sohaniTop,
   type BoshNamuna, type NamunaYonalish, type SohaId,
 } from '@selleros/shared';
 import { son } from '@/lib/bazamiz';
@@ -527,8 +528,11 @@ export default function BoshSahifa({ tovar, holat, holatRu, til: boshTil, namuna
 /**
  * Tepadagi 2 savol (nazoratchi, 2026-10-28; 1-taklif): chatning birinchi ikki savoli — qaysi
  * soha va qancha pul — shu yerning oʻzida, variantlari chatdagidek (`SAVDO_SOHALARI` +
- * «Bilmayman», `BYUDJET_TUGMALARI`). «Yoʻnalishlarni koʻrish» — matn varaq xotirasiga, chat
- * ochiladi va u bilan boshlanadi (`lib/bosh-xabar.ts`). Oʻzi yozsa ham boʻladi — AI tushunadi.
+ * «Bilmayman», `BYUDJET_TUGMALARI`). Oʻzi yozsa — matndan soha va summa olinadi (chatdagi kod).
+ *
+ * «Yoʻnalishlarni koʻrish» (2026-12-06, ega: «Phase 1»): yoʻnalishlar SHU YERDA, roʻyxatdan
+ * oʻtmasdan chiqadi — chatdagi 2-qadam kodi bilan (`/api/yonalish-namuna`). Ilgari tugma eski
+ * chatga oʻtardi; u 2026-11-18 da yangi ilova bilan almashgan va javoblar yoʻqolardi.
  */
 function BoshSavol({ til, tr }: { til: Til; tr: Tr }) {
   const [sohalar, setSohalar] = useState<string[]>([]);
@@ -543,13 +547,31 @@ function BoshSavol({ til, tr }: { til: Til; tr: Tr }) {
     ? (s.includes(BILMAYMAN) ? [] : [BILMAYMAN])
     : s.includes(id) ? s.filter((x) => x !== id) : [...s.filter((x) => x !== BILMAYMAN), id]));
 
-  function yubor(e: FormEvent) {
+  const [natija, setNatija] = useState<{ namuna: BoshNamuna } | { xato: true } | null>(null);
+  const natijaRef = useRef<HTMLDivElement>(null);
+
+  async function yubor(e: FormEvent) {
     e.preventDefault();
     if (!matn || ketdi) return;
     setKetdi(true);
+    setNatija(null);
     boshXabarniSaqla(matn);
     birMarta('bosh_boshladi');
-    window.location.assign(hashBilan('/usta', hash));
+    const matndan = ozi.trim() ? byudjetniOqi(ozi, null) : null;
+    const byudjet = pul ?? (matndan && 'som' in matndan ? matndan.som : null);
+    const tanlangan = [...new Set([...sohalar, ...(ozi.trim() ? sohaniTop(ozi) : [])])].filter((x) => x !== BILMAYMAN);
+    const q = new URLSearchParams();
+    if (byudjet !== null) q.set('byudjet', String(Math.round(byudjet)));
+    if (tanlangan.length) q.set('soha', tanlangan.join(','));
+    try {
+      const r = await fetch(`/api/yonalish-namuna?${q}`, { cache: 'no-store' });
+      const d = (await r.json().catch(() => null)) as { olchov_yoq?: boolean; namuna?: BoshNamuna } | null;
+      setNatija(r.ok && d?.olchov_yoq === false && d.namuna ? { namuna: d.namuna } : { xato: true });
+    } catch {
+      setNatija({ xato: true });
+    }
+    setKetdi(false);
+    requestAnimationFrame(() => natijaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }
 
   return (
@@ -594,6 +616,28 @@ function BoshSavol({ til, tr }: { til: Til; tr: Tr }) {
         {tr('Yoʻnalishlarni koʻrish', 'Показать направления')}<Strelka />
       </button>
       <p className={b.heroIzoh}>{tr('Yoʻnalishlar roʻyxatdan oʻtmasdan chiqadi. Davom etish uchun keyin ism va telefon soʻraladi.', 'Направления — без регистрации. Чтобы продолжить, потом спросим имя и телефон.')}</p>
+      <div ref={natijaRef} aria-live="polite" className={b.savolNatija}>
+        {ketdi && <p className={b.heroIzoh}>{tr('Bugungi bazadan hisoblanmoqda…', 'Считаем по сегодняшней базе…')}</p>}
+        {natija && 'namuna' in natija && (
+          <>
+            <div className={b.namunaBosh}>
+              <span>{tr(`Sizga mos · ${pulMatni(natija.namuna.byudjet, 'uz')} bilan`, `Вам подходит · с ${pulMatni(natija.namuna.byudjet, 'ru')}`)}</span>
+              {natija.namuna.hisoblandi && <span>{sanaMatni(natija.namuna.hisoblandi)}</span>}
+            </div>
+            {natija.namuna.royxat.map((y, i) => <NamunaKarta key={y.categoryId} y={y} i={i} tr={tr} />)}
+            <p className={b.heroIzoh}>
+              {tr('Uzum bazasidan, chatdagi kod bilan. Foyda vaʼda qilinmaydi.', 'Из базы Uzum, тем же кодом, что в чате. Прибыль не обещаем.')}
+              {natija.namuna.kesh_eskirgan && tr(' Raqamlar hali yangilanmagan — sanasi tepada.', ' Цифры ещё не обновлены — дата вверху.')}
+            </p>
+            <Havola className={`${b.tugma} ${b.tugmaOq} ${b.korishTugma}`} href={hashBilan('/usta', hash)}>
+              {tr('Davom etish', 'Продолжить')}<Strelka />
+            </Havola>
+          </>
+        )}
+        {natija && 'xato' in natija && (
+          <p className={b.heroIzoh}>{tr('Yoʻnalishlar hozir olinmadi — baza javob bermadi. Birozdan keyin qayta bosing.', 'Направления сейчас не получены — база не ответила. Нажмите ещё раз чуть позже.')}</p>
+        )}
+      </div>
     </form>
   );
 }
