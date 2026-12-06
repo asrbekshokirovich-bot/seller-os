@@ -50,6 +50,8 @@ import {
   type YolHolati,
   javobniBahola,
   hisobniYoz,
+  aiChegaraniTekshir,
+  aiKunlikLimit,
   voronkaniOl,
   boshNamunasi,
   kartochkaMosBer,
@@ -787,6 +789,15 @@ async function ishla(req: Request, yol: string): Promise<Response> {
     let tana: Record<string, unknown> = {};
     try { tana = (await req.json()) as Record<string, unknown>; } catch { /* boʻsh */ }
     const n = await hisobniYoz(rpc, tana);
+    return javob(n.tana, n.status);
+  }
+
+  // Gemini suhbati kunlik chegarasi (0087) — sayt serveri (`/api/ai-suhbat`) har savoldan oldin
+  // chaqiradi; `kalit` = IP ning HMAC xeshi. Limit — `AI_SUHBAT_KUNLIK` (odatiy 100).
+  if (yol === '/ai-chegara' && req.method === 'POST') {
+    let tana: Record<string, unknown> = {};
+    try { tana = (await req.json()) as Record<string, unknown>; } catch { /* boʻsh */ }
+    const n = await aiChegaraniTekshir(rpc, tana, aiKunlikLimit(Deno.env.get('AI_SUHBAT_KUNLIK')));
     return javob(n.tana, n.status);
   }
 

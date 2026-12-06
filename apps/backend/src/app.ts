@@ -37,6 +37,8 @@ import {
   type YolHolati,
   javobniBahola,
   hisobniYoz,
+  aiChegaraniTekshir,
+  aiKunlikLimit,
   voronkaniOl,
   boshNamunasi,
   kartochkaMosBer,
@@ -729,6 +731,12 @@ export function build(): FastifyInstance {
   /** Bosh sahifa hisoblagichi (0076; Edge bilan bir xil, `hisob.ts`) — ismsiz, sessiyasiz. */
   app.post('/hisob', async (request, javob) => {
     const n = await hisobniYoz(rpc, (request.body ?? {}) as Record<string, unknown>);
+    return javob.code(n.status).send(n.tana);
+  });
+
+  /** Gemini suhbati kunlik chegarasi (0087; Edge bilan bir xil, `ai-chegara.ts`). */
+  app.post('/ai-chegara', async (request, javob) => {
+    const n = await aiChegaraniTekshir(rpc, (request.body ?? {}) as Record<string, unknown>, aiKunlikLimit(process.env.AI_SUHBAT_KUNLIK));
     return javob.code(n.status).send(n.tana);
   });
 

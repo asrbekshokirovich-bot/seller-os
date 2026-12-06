@@ -263,6 +263,7 @@ sekin; tayyor jadval bilan < 1 s. Hech biri yangi oʻlchov emas — hammasi quyi
 | `zumsavdo.tahlil_jurnal` | har tugagan qurilish: qaysi kun, qaysi perepis oʻtishi (va sanasi), nechta qator, daraxtsiz tovar soni, qaysi nusxa, nechta qadam va daqiqa | `tahlil_qadam()` (yakun) |
 | `zumsavdo.tahlil_qurilish` (0082) | bitta qator: faol nusxa (`a`/`b`), qurilayotgan nusxa, bosqich, kursor, qadamlar, oxirgi xato | `tahlil_qadam()` |
 | `selleros.tahlil_limit` (0085) | foydalanuvchi × kun: nechta tahlil savoli (kunlik limit; umumiy shift — kun yigʻindisi) | `so_tahlil_limit` (atomik band qilish, faqat `service_role`) |
+| `selleros.ai_suhbat_limit` (0087) | kiruvchi (IP ning HMAC xeshi, xom IP emas) × kun: nechta Gemini savoli (`/usta` AI chati; shaxsiy kunlik limit, 7 kundan eskisi oʻchadi) | `so_ai_suhbat_limit` (atomik band qilish, faqat `service_role`) |
 
 Yangilash — `zumsavdo.tahlil_qadam()` (0082): har chaqiruv BITTA kichik qadam oʻz
 tranzaksiyasida (25 000 tovar / 100 000 perepis raqami / doʻkon×turkum / doʻkon / bir guruh
