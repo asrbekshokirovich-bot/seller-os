@@ -41,6 +41,7 @@ import {
   aiKunlikLimit,
   voronkaniOl,
   boshNamunasi,
+  namunaSoroviniOqi,
   kartochkaMosBer,
   kartochkaYozBer,
   turkumRasmlari,
@@ -755,8 +756,9 @@ export function build(): FastifyInstance {
   });
 
   /** Bosh sahifa namunasi — bugungi bazadan 3 ta yoʻnalish (Edge bilan bir xil, `bosh-namuna.ts`). */
-  app.get('/bosh-namuna', async (_soov, javob) => {
-    const n = await boshNamunasi(rpc, hozirgiOy());
+  app.get('/bosh-namuna', async (soov, javob) => {
+    const q = new URLSearchParams(soov.query as Record<string, string>);
+    const n = await boshNamunasi(rpc, hozirgiOy(), namunaSoroviniOqi(q));
     return javob.code(n.status).send(n.tana);
   });
 
