@@ -7,11 +7,15 @@
  *   muhit o'zgaruvchisidan olinadi va brauzerga hech qachon chiqmaydi.
  * - Modellar `GEMINI_MODEL` bilan almashtiriladi (vergul bilan bir nechta). Biri band (503/429)
  *   yoki yo'q (404) bo'lsa — keyingisi sinaladi. gemini-2.5-flash yangi kalitlarga yopilgan.
- * - Savol soni cheklanmaydi, tanga yechilmaydi (ega qarori).
+ * - Savol soni odam uchun amalda cheklanmaydi, tanga yechilmaydi (ega qarori).
  * - Faqat kirgan foydalanuvchi: ilova kirishsiz chat oynasini ko'rsatmaydi va
  *   so'rovga `X-ZS-Kirgan` sarlavhasini qo'shadi. Haqiqiy SMS-kirish ulanganda
  *   bu yerda sessiya tokeni tekshiriladi.
+ * - Himoya (0087, 2026-12-06): faqat o'z saytimizdan (`Origin`) va kiruvchiga kunlik
+ *   chegara (`AI_SUHBAT_KUNLIK`, odatiy 100) — `lib/ai-chegara.ts`.
  */
+
+import { chegaraniTekshir, kiruvchiIp, kiruvchiKaliti, manbaTogrimi } from '../../../lib/ai-chegara';
 
 export const maxDuration = 60;
 
@@ -39,6 +43,7 @@ export async function POST(request: Request): Promise<Response> {
   const kalit = process.env.GEMINI_API_KEY;
   if (!kalit) return javob({ xato: 'kalit_yoq' }, 503);
   if (request.headers.get('x-zs-kirgan') !== '1') return javob({ xato: 'kirish_kerak' }, 401);
+  if (!manbaTogrimi(request)) return javob({ xato: 'manba' }, 403);
 
   let tarix: Xabar[] = [];
   try {
@@ -53,6 +58,11 @@ export async function POST(request: Request): Promise<Response> {
   // Gemini suhbati foydalanuvchi xabari bilan boshlanib, u bilan tugashi kerak.
   while (tarix.length && tarix[0]?.rol !== 'men') tarix.shift();
   if (tarix.at(-1)?.rol !== 'men') return javob({ xato: 'savol_yoq' }, 400);
+
+  // Kunlik chegara — savol to'g'ri tuzilganidan KEYIN (buzuq so'rov sanalmaydi), Gemini dan OLDIN.
+  const chegara = await chegaraniTekshir(kiruvchiKaliti(kiruvchiIp(request), kalit));
+  if (chegara.holat === 'tugadi') return javob({ xato: 'kunlik_limit', limit: chegara.limit }, 429);
+  if (chegara.holat === 'nomalum') console.error('/api/ai-suhbat: chegara tekshirilmadi — ochiq qoldi');
 
   const body = {
     systemInstruction: { parts: [{ text: TIZIM }] },
